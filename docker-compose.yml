@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: order-management-db
+
+    environment:
+      POSTGRES_DB: order_management
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: mindfire
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+
+    container_name: order-management-backend
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - .:/app
+
+    environment:
+      DATABASE_URL: postgresql+psycopg://app_user:mindfire@postgres:5432/order_management
+      REDIS_URL: ${REDIS_URL}
+      QDRANT_URL: http://qdrant:6333
+
+    depends_on:
+      - postgres
+      - qdrant
+
+    networks:
+      - default
+      - shared-app-network
+
+  qdrant:
+    image: qdrant/qdrant:v1.16.3
+    container_name: order-management-qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+volumes:
+  postgres_data:
+  qdrant_data:
+
+networks:
+  shared-app-network:
+    external: true
+    name: shared-app-network
