@@ -1,4 +1,3 @@
-
 """Orchestrate chat routing, agent execution, and conversation history."""
 
 from collections.abc import Sequence
@@ -66,9 +65,7 @@ class ChatService:
 
         normalized_session_id = str(session_id)
 
-        previous_agent = self.history_service.get_agent_selection(
-            normalized_session_id
-        )
+        previous_agent = self.history_service.get_agent_selection(normalized_session_id)
 
         selected_agent = self.agent_router.route(
             message,
@@ -105,7 +102,6 @@ class ChatService:
             selected_agent,
         )
 
-        # Do not save an assistant response while approval is pending.
         if result.requires_approval:
             return result
 
@@ -245,7 +241,6 @@ class ChatService:
     ) -> ChatResult:
         """Start an order workflow using the selected framework."""
 
-        # Generate a separate checkpoint thread for each new order workflow.
         thread_id = f"{session_id}:{framework}:order:{uuid4()}"
 
         if framework == "langchain":
@@ -331,9 +326,7 @@ class ChatService:
             if not isinstance(approval_request, dict):
                 raise ValueError("Invalid human approval request.")
 
-            approval_request = ChatService._format_approval_request(
-                approval_request
-            )
+            approval_request = ChatService._format_approval_request(approval_request)
 
             return ChatResult(
                 response=None,
@@ -348,7 +341,6 @@ class ChatService:
         if not messages:
             raise ValueError("The order agent returned no messages.")
 
-        # Find the final AI message that contains a user-facing response.
         for message in reversed(messages):
             if isinstance(message, AIMessage) and not message.tool_calls:
                 response = ChatService._extract_text(message)
@@ -376,8 +368,6 @@ class ChatService:
             for product in product_data
         }
 
-        # LangGraph and other custom implementations may use tool_calls.
-        # LangChain HITL middleware commonly uses action_requests.
         for collection_name in ("tool_calls", "action_requests"):
             actions = approval_request.get(collection_name, [])
 
@@ -393,11 +383,8 @@ class ChatService:
 
                 formatted_action = dict(action)
 
-                # Support both common argument field names.
                 argument_key = (
-                    "arguments"
-                    if isinstance(action.get("arguments"), dict)
-                    else "args"
+                    "arguments" if isinstance(action.get("arguments"), dict) else "args"
                 )
 
                 arguments = action.get(argument_key)
@@ -413,7 +400,6 @@ class ChatService:
                         ),
                     }
 
-                    # Hide the internal product ID in the approval display.
                     formatted_action[argument_key].pop("product_id", None)
 
                 formatted_actions.append(formatted_action)

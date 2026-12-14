@@ -59,10 +59,8 @@ class ApprovalRequest(BaseModel):
     customer_context: CustomerContext
     original_message: str = Field(min_length=1)
 
-    # Used by LangGraph.
     approved: bool | None = None
 
-    # Used by LangChain HumanInTheLoopMiddleware.
     decisions: list[dict[str, Any]] | None = None
 
     @field_validator("thread_id")
