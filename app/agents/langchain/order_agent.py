@@ -8,12 +8,12 @@ from app.prompt.prompt import PromptManager
 from app.runtime_context import CustomerContext
 from app.services.agent_context_service import AgentContextService
 from app.tools.order_tool import get_order_tools
-from langchain.agents.middleware.types import InputAgentState
 from langchain.agents import create_agent
-from langchain_core.messages import SystemMessage, AnyMessage, HumanMessage
-from typing import Any, Sequence
+from typing import Any
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langgraph.types import Command
+
+from app.services.runnable_history import invoke_workflow_with_history
 
 
 @lru_cache(maxsize=1)
@@ -47,7 +47,7 @@ def get_langchain_order_agent():
 def start_langchain_order(
     prompt: str,
     thread_id: str,
-    history: Sequence[AnyMessage] | None = None,
+    session_id: str,
     customer_context: CustomerContext | None = None,
 ) -> dict[str, Any]:
     """Start a new LangChain order workflow."""
@@ -57,28 +57,18 @@ def start_langchain_order(
 
     context = AgentContextService().get_order_context()
 
-    messages: list[AnyMessage | dict[str, Any]] = [
-        SystemMessage(content=PromptManager.get_order_prompt(context))
-    ]
-
-    if history:
-        messages.extend(history)
-
-    messages.append(HumanMessage(content=prompt))
-
     agent = get_langchain_order_agent()
-    input_state: InputAgentState = {
-        "messages": messages,
-    }
-
-    return agent.invoke(
-        {"messages": messages},
-        config={
+    return invoke_workflow_with_history(
+        agent=agent,
+        prompt=prompt,
+        session_id=session_id,
+        system_prompt=PromptManager.get_order_prompt(context),
+        agent_config={
             "configurable": {
                 "thread_id": thread_id,
             }
         },
-        context=customer_context,
+        customer_context=customer_context,
     )
 
 

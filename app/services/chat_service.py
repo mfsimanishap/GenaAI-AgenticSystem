@@ -1,11 +1,10 @@
 """Orchestrate chat routing, agent execution, and conversation history."""
 
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 from uuid import UUID, uuid4
 
-from langchain_core.messages import AIMessage, AnyMessage
+from langchain_core.messages import AIMessage
 
 from app.agents.langchain.cancel_agent import langchain_cancel
 from app.agents.langchain.enquiry_agent import langchain_enquiry
@@ -26,6 +25,7 @@ from app.runtime_context import CustomerContext
 from app.services.agent_context_service import AgentContextService
 from app.services.agent_router import AgentRouter
 from app.services.conversation_history import ConversationHistoryService
+from app.services.runnable_history import get_session_history
 
 
 @dataclass(frozen=True)
@@ -72,11 +72,6 @@ class ChatService:
             previous_agent,
         )
 
-        agent_history = self.history_service.get_agent_history(
-            normalized_session_id,
-            selected_agent,
-        )
-
         updated_context = replace(
             customer_context,
             session_id=normalized_session_id,
@@ -92,7 +87,6 @@ class ChatService:
             framework=framework,
             selected_agent=selected_agent,
             message=message,
-            agent_history=agent_history,
             customer_context=updated_context,
             session_id=normalized_session_id,
         )
@@ -180,6 +174,11 @@ class ChatService:
         if result.requires_approval:
             return result
 
+        if result.response:
+            get_session_history(normalized_session_id).add_messages(
+                [AIMessage(content=result.response)]
+            )
+
         self._save_completed_turn(
             session_id=normalized_session_id,
             selected_agent="order",
@@ -194,7 +193,6 @@ class ChatService:
         framework: AgentFramework,
         selected_agent: AgentName,
         message: str,
-        agent_history: Sequence[AnyMessage],
         customer_context: CustomerContext,
         session_id: str,
     ) -> ChatResult:
@@ -204,7 +202,6 @@ class ChatService:
             return self._dispatch_order(
                 framework=framework,
                 message=message,
-                agent_history=agent_history,
                 customer_context=customer_context,
                 session_id=session_id,
             )
@@ -213,14 +210,14 @@ class ChatService:
             response = self._dispatch_langchain(
                 selected_agent=selected_agent,
                 message=message,
-                agent_history=agent_history,
+                session_id=session_id,
             )
 
         elif framework == "langgraph":
             response = self._dispatch_langgraph(
                 selected_agent=selected_agent,
                 message=message,
-                agent_history=agent_history,
+                session_id=session_id,
             )
 
         else:
@@ -235,7 +232,6 @@ class ChatService:
         self,
         framework: AgentFramework,
         message: str,
-        agent_history: Sequence[AnyMessage],
         customer_context: CustomerContext,
         session_id: str,
     ) -> ChatResult:
@@ -247,7 +243,7 @@ class ChatService:
             agent_result = start_langchain_order(
                 prompt=message,
                 thread_id=thread_id,
-                history=agent_history,
+                session_id=session_id,
                 customer_context=customer_context,
             )
 
@@ -255,7 +251,7 @@ class ChatService:
             agent_result = start_order_agent(
                 prompt=message,
                 thread_id=thread_id,
-                history=agent_history,
+                session_id=session_id,
                 customer_context=customer_context,
             )
 
@@ -271,20 +267,20 @@ class ChatService:
         self,
         selected_agent: AgentName,
         message: str,
-        agent_history: Sequence[AnyMessage],
+        session_id: str,
     ) -> str:
         """Run a non-order agent through LangChain."""
 
         if selected_agent == "cancellation":
             return langchain_cancel(
                 message,
-                agent_history,
+                session_id,
             )
 
         if selected_agent == "enquiry":
             return langchain_enquiry(
                 message,
-                agent_history,
+                session_id,
             )
 
         raise ValueError(f"Unsupported LangChain agent: {selected_agent}")
@@ -293,20 +289,20 @@ class ChatService:
         self,
         selected_agent: AgentName,
         message: str,
-        agent_history: Sequence[AnyMessage],
+        session_id: str,
     ) -> str:
         """Run a non-order agent through LangGraph."""
 
         if selected_agent == "cancellation":
             return langgraph_cancel(
                 message,
-                agent_history,
+                session_id,
             )
 
         if selected_agent == "enquiry":
             return langgraph_enquiry(
                 message,
-                agent_history,
+                session_id,
             )
 
         raise ValueError(f"Unsupported LangGraph agent: {selected_agent}")

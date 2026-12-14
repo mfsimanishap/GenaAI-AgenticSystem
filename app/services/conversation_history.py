@@ -9,6 +9,8 @@ from langchain_core.messages import (
     messages_from_dict,
 )
 
+AGENT_CHAT_HISTORY_KEY_PREFIX = "conversation:agent_history:"
+
 
 class ConversationHistoryService:
     """Store and retrieve conversation history from Redis"""
@@ -118,6 +120,7 @@ class ConversationHistoryService:
         pipeline = self.redis.pipeline()
         pipeline.delete(
             transcript_key,
+            f"{AGENT_CHAT_HISTORY_KEY_PREFIX}{session_id}",
             self._agent_selection_key(session_id),
             self._agent_key(session_id, "order"),
             self._agent_key(session_id, "cancellation"),

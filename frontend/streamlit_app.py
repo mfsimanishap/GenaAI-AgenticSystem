@@ -10,9 +10,7 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from app.config.config import settings
-from app.database.redis import get_redis_client
 from app.runtime_context import CustomerContext
-from app.services.conversation_history import ConversationHistoryService
 
 st.set_page_config(
     page_title="Agentic Order Management",
@@ -139,14 +137,6 @@ def resume_order_agent(approved: bool) -> None:
         st.error("The chat service returned an invalid response.")
 
 
-@st.cache_resource
-def get_conversation_history_service() -> ConversationHistoryService:
-    return ConversationHistoryService(get_redis_client(settings.REDIS_HOST_URL))
-
-
-history_service = get_conversation_history_service()
-
-
 requested_session_id = st.query_params.get("session_id", "")
 
 try:
@@ -224,25 +214,15 @@ if customer_context is None:
 
 
 if st.session_state.get("history_session_id") != session_id:
-
-    messages = history_service.get_conversation(session_id)
-
-    if not messages:
-        messages = [
-            {
-                "role": "assistant",
-                "content": (
-                    "Welcome! Tell me what you need: place or update an order, "
-                    "cancel an existing order, or ask about a product."
-                ),
-            }
-        ]
-
-        history_service.add_message(
-            session_id,
-            messages[0]["role"],
-            messages[0]["content"],
-        )
+    messages = [
+        {
+            "role": "assistant",
+            "content": (
+                "Welcome! Tell me what you need: place or update an order, "
+                "cancel an existing order, or ask about a product."
+            ),
+        }
+    ]
 
     st.session_state.history_session_id = session_id
     st.session_state.messages = messages
@@ -272,15 +252,15 @@ if pending is not None:
 
     for index, tool_call in enumerate(tool_calls, start=1):
         arguments = tool_call.get("arguments", {})
-        tool_name = tool_call.get("name", "Unknown tool").replace(
-            "_",
-            " ",
-        ).title()
-        product_name = (
-            arguments.get("product")
-            if isinstance(arguments, dict)
-            else None
+        tool_name = (
+            tool_call.get("name", "Unknown tool")
+            .replace(
+                "_",
+                " ",
+            )
+            .title()
         )
+        product_name = arguments.get("product") if isinstance(arguments, dict) else None
         title = f"{index}. {tool_name}"
 
         if isinstance(product_name, str) and product_name:
@@ -341,8 +321,6 @@ if prompt:
             )
 
             result.raise_for_status()
-
-            payload = result.json()
 
             payload = result.json()
 

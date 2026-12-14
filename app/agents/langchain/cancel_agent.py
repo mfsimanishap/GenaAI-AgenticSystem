@@ -1,15 +1,12 @@
-from typing import Any, Sequence
-
 from langchain.agents import create_agent
-from langchain.agents.middleware.types import InputAgentState
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 
 from app.llm.llm_factory import GeminiProvider
 from app.prompt.prompt import PromptManager
+from app.services.runnable_history import invoke_agent_with_history
 from app.tools.order_tool import get_order_tools
 
 
-def langchain_cancel(prompt: str, history: Sequence[AnyMessage] | None = None) -> str:
+def langchain_cancel(prompt: str, session_id: str) -> str:
     """Invoke the cancellation agent with the given user prompt."""
     tools = get_order_tools()
     model = GeminiProvider().get_llm()
@@ -19,18 +16,7 @@ def langchain_cancel(prompt: str, history: Sequence[AnyMessage] | None = None) -
         system_prompt=PromptManager.get_cancellation_prompt(),
     )
 
-    messages: list[AnyMessage | dict[str, Any]] = list(history or [])
-    messages.append(HumanMessage(content=prompt))
-    agent_input: InputAgentState = {"messages": messages}
-    response = agent.invoke(agent_input)
-    messages = response.get("messages", [])
-
-    if not messages:
-        raise ValueError("The cancellation agent returned no messages.")
-    last_message = messages[-1]
-
-    if not isinstance(last_message, AIMessage):
-        raise ValueError("The cancellation agent did not return an AIMessage.")
+    last_message = invoke_agent_with_history(agent, prompt, session_id)
 
     content = last_message.content
 

@@ -1,16 +1,15 @@
-from typing import Sequence
-
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage
 from langgraph.graph import END, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from app.llm.llm_factory import GeminiProvider
 from app.prompt.prompt import PromptManager
+from app.services.runnable_history import invoke_agent_with_history
 from app.tools.agent_state import AgentState
 from app.tools.enquiry_tool import get_enquiry_tools
 
 
-def langgraph_enquiry(prompt: str, history: Sequence[BaseMessage] | None = None) -> str:
+def langgraph_enquiry(prompt: str, session_id: str) -> str:
     tools = get_enquiry_tools()
     model = GeminiProvider().get_llm().bind_tools(tools)
 
@@ -39,21 +38,12 @@ def langgraph_enquiry(prompt: str, history: Sequence[BaseMessage] | None = None)
     graph.add_edge("tools", "agent")
     agent = graph.compile()
 
-    messages: list[BaseMessage] = [
-        SystemMessage(content=PromptManager.get_enquiry_prompt())
-    ]
-    if history:
-        messages.extend(history)
-    messages.append(HumanMessage(content=prompt))
-
-    response = agent.invoke({"messages": messages})
-    messages = response.get("messages", [])
-    if not messages:
-        raise ValueError("The enquiry agent returned no messages.")
-
-    last_message = messages[-1]
-    if not isinstance(last_message, AIMessage):
-        raise ValueError("The enquiry agent did not return an AIMessage.")
+    last_message = invoke_agent_with_history(
+        agent,
+        prompt,
+        session_id,
+        PromptManager.get_enquiry_prompt(),
+    )
 
     content = last_message.content
     if isinstance(content, str) and content.strip():

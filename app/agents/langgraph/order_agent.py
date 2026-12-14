@@ -2,7 +2,6 @@ from functools import lru_cache
 
 from langgraph.graph import END, StateGraph
 from langgraph.prebuilt import ToolNode
-from typing import TypedDict
 from langgraph.types import interrupt, Command
 
 from app.database.checkpointer import get_checkpointer
@@ -12,14 +11,9 @@ from app.runtime_context import CustomerContext
 from app.services.agent_context_service import AgentContextService
 from app.tools.agent_state import AgentState
 from app.tools.order_tool import get_order_tools
-from langchain_core.messages import (
-    AIMessage,
-    BaseMessage,
-    HumanMessage,
-    SystemMessage,
-    ToolMessage,
-)
-from typing import Sequence
+from langchain_core.messages import AIMessage, ToolMessage
+
+from app.services.runnable_history import invoke_workflow_with_history
 
 
 def _route_after_approval(state: AgentState) -> str:
@@ -137,7 +131,7 @@ def get_order_graph():
 def start_order_agent(
     prompt: str,
     thread_id: str,
-    history: Sequence[BaseMessage] | None = None,
+    session_id: str,
     customer_context: CustomerContext | None = None,
 ):
     """Start a new order workflow."""
@@ -147,28 +141,20 @@ def start_order_agent(
 
     context = AgentContextService().get_order_context()
 
-    messages: list[BaseMessage] = [
-        SystemMessage(content=PromptManager.get_order_prompt(context))
-    ]
-
-    if history:
-        messages.extend(history)
-
-    messages.append(HumanMessage(content=prompt))
-
     agent = get_order_graph()
 
-    result = agent.invoke(
-        {"messages": messages},
-        config={
+    return invoke_workflow_with_history(
+        agent=agent,
+        prompt=prompt,
+        session_id=session_id,
+        system_prompt=PromptManager.get_order_prompt(context),
+        agent_config={
             "configurable": {
                 "thread_id": thread_id,
             }
         },
-        context=customer_context,
+        customer_context=customer_context,
     )
-
-    return result
 
 
 def resume_order_agent(
