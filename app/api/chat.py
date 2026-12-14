@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.config.config import settings
 from app.constants.constants import AgentFramework, AgentName
-from app.redis.redis import get_redis_client
+from app.database.redis import get_redis_client
 from app.runtime_context import CustomerContext
 from app.services.chat_service import ChatResult, ChatService
 from app.services.conversation_history import ConversationHistoryService

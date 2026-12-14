@@ -10,7 +10,7 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from app.config.config import settings
-from app.redis.redis import get_redis_client
+from app.database.redis import get_redis_client
 from app.runtime_context import CustomerContext
 from app.services.conversation_history import ConversationHistoryService
 
