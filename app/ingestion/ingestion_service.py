@@ -1,11 +1,11 @@
 from pathlib import Path
 from typing import Any
 
-from app.rag.chunking_service import ChunkingService
-from app.rag.indexing_service import IndexingService
-from app.rag.document_loader import load_documents
-from app.rag.metadata_builder import build_chunk_metadata
-from app.rag.text_clearner import clean_text
+from app.ingestion.chunking_service import ChunkingService
+from app.ingestion.indexing_service import IndexingService
+from app.ingestion.document_loader import load_documents
+from app.ingestion.metadata_builder import build_chunk_metadata
+from app.ingestion.text_clearner import clean_text
 
 
 class DocumentIngestion:

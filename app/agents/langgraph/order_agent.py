@@ -50,6 +50,11 @@ def get_order_graph():
         last_message = messages[-1]
 
         if isinstance(last_message, AIMessage) and last_message.tool_calls:
+            if all(
+                tool_call["name"] == "check_product_exists"
+                for tool_call in last_message.tool_calls
+            ):
+                return "lookup"
             return "continue"
 
         return "end"
@@ -114,7 +119,7 @@ def get_order_graph():
     graph.add_conditional_edges(
         "agent",
         should_continue,
-        {"continue": "human_approval", "end": END},
+        {"continue": "human_approval", "lookup": "tools", "end": END},
     )
 
     graph.add_conditional_edges(

@@ -81,6 +81,7 @@ def process_chat_response(payload: dict, original_message: str) -> None:
             "approval_request": payload.get("approval_request"),
             "original_message": original_message,
             "thread_id": payload.get("thread_id"),
+            "framework": payload.get("framework"),
         }
         return
 
@@ -107,6 +108,8 @@ def resume_order_agent(approved: bool) -> None:
             f"{settings.API_URL.rstrip('/')}/ask/approval",
             json={
                 "session_id": session_id,
+                "framework": pending["framework"],
+                "thread_id": pending["thread_id"],
                 "approved": approved,
                 "customer_context": get_customer_context_payload(),
                 "original_message": pending["original_message"],

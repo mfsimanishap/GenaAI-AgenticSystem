@@ -1,5 +1,7 @@
 """Provide order cancellation and inventory restoration operations."""
 
+import logging
+
 from sqlalchemy.orm import Session
 
 from app.models.generated_models import Customers, Inventory, Orders
@@ -7,6 +9,8 @@ from app.models.generated_models import Customers, Inventory, Orders
 from app.services.inventory_service import InventoryService
 from app.services.audit_service import AuditService
 from app.services.email_service import EmailService
+
+logger = logging.getLogger(__name__)
 
 
 class CancellationService:
@@ -27,14 +31,15 @@ class CancellationService:
         self.audit_service = AuditService(db)
         self.email_service = EmailService()
 
-    def cancel_order(self, order_id: int) -> Orders:
+    def cancel_order(self, order_id: int) -> tuple[Orders, bool]:
         """Cancel an order and restore its inventory.
 
         Args:
             order_id: Identifier of the order to cancel.
 
         Returns:
-            The cancelled order record.
+            The cancelled order record and whether its confirmation email
+            was sent successfully.
 
         Raises:
             ValueError: If the order is missing, already cancelled, or not confirmed.
@@ -94,6 +99,7 @@ class CancellationService:
             self.db.rollback()
             raise
 
+        confirmation_email_sent = True
         try:
             if customer and product:
                 self.email_service.send_cancellation_confirmation(
@@ -102,10 +108,13 @@ class CancellationService:
                     product.product_name,
                     order.quantity,
                 )
+            else:
+                confirmation_email_sent = False
         except Exception:
-            raise Exception(
-                "Order %s was cancelled, but email failed.",
+            logger.exception(
+                "Order %s was cancelled, but confirmation email failed.",
                 order.order_id,
             )
+            confirmation_email_sent = False
 
-        return order
+        return order, confirmation_email_sent

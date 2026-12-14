@@ -3,9 +3,9 @@ from pathlib import Path
 
 from app.config.config import settings
 from app.constants.constants import ApplicationPaths, RetrievalConfig
-from app.rag.embedding_service import EmbeddingService
-from app.rag.ingestion_service import DocumentIngestion
-from app.rag.indexing_service import IndexingService
+from app.ingestion.embedding_service import EmbeddingService
+from app.ingestion.ingestion_service import DocumentIngestion
+from app.ingestion.indexing_service import IndexingService
 from app.retrieval.hybrid_retriver import HybridRetriever
 from app.retrieval.reranker import Reranker
 from app.retrieval.retrieval_service import RetrievalService

@@ -38,7 +38,7 @@ class OrderService:
         product_id: str,
         quantity: int,
         remarks: str | None = None,
-    ) -> Orders:
+    ) -> tuple[Orders, bool]:
         """Create an order and deduct the required inventory.
 
         Args:
@@ -48,13 +48,12 @@ class OrderService:
             remarks: Optional remarks associated with the order.
 
         Returns:
-            The newly created order record.
+            The newly created order record and whether its confirmation email
+            was sent successfully.
 
         Raises:
             ValueError: If the customer or product does not exist,
                 or inventory is insufficient.
-            RuntimeError: If the confirmation email fails after
-                the order has been created.
         """
         if quantity <= 0:
             raise ValueError("Order quantity must be greater than zero.")
@@ -109,6 +108,7 @@ class OrderService:
             logger.exception("Failed to place order")
             raise
 
+        confirmation_email_sent = True
         try:
             self.email_service.send_order_confirmation(
                 customer.email,
@@ -117,17 +117,14 @@ class OrderService:
                 quantity,
             )
 
-        except Exception as exc:
+        except Exception:
             logger.exception(
                 "Order %s was created, but confirmation email failed.",
                 order.order_id,
             )
+            confirmation_email_sent = False
 
-            raise RuntimeError(
-                f"Order {order.order_id} was created, " "but confirmation email failed."
-            ) from exc
-
-        return order
+        return order, confirmation_email_sent
 
     def update_order(
         self,

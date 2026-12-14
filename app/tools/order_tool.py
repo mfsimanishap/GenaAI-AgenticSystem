@@ -116,7 +116,7 @@ class PlaceOrderTool(BaseTool):
         try:
             service = OrderService(db)
 
-            order = service.place_order(
+            order, confirmation_email_sent = service.place_order(
                 customer_id,
                 product_id,
                 quantity,
@@ -126,7 +126,12 @@ class PlaceOrderTool(BaseTool):
             return {
                 "order_id": order.order_id,
                 "status": order.status,
-                "message": "Order placed successfully.",
+                "confirmation_email_sent": confirmation_email_sent,
+                "message": (
+                    "Order placed successfully."
+                    if confirmation_email_sent
+                    else "Order placed successfully, but the confirmation email failed."
+                ),
             }
 
         finally:
@@ -211,11 +216,16 @@ class CancelOrderTool(BaseTool):
 
         try:
             service = CancellationService(db)
-            order = service.cancel_order(order_id)
+            order, confirmation_email_sent = service.cancel_order(order_id)
             return {
                 "order_id": order.order_id,
                 "status": order.status,
-                "message": "Order cancelled successfully.",
+                "confirmation_email_sent": confirmation_email_sent,
+                "message": (
+                    "Order cancelled successfully."
+                    if confirmation_email_sent
+                    else "Order cancelled successfully, but the confirmation email failed."
+                ),
             }
         finally:
             db.close()
